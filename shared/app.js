@@ -98,8 +98,9 @@ export function startApp(cfg) {
     if (!state) return home();
     setCurrent(code);
     exam = cfg.build(code);
-    state.lastTick = Date.now(); save();
     if (state.closed) return closing();
+    tick();
+    if (state.closed) return;
     startTimer();
     activeEc = activeEc && exam.blocks.some(b => b.ec === activeEc) ? activeEc : exam.blocks[0].ec;
     renderExam();
@@ -116,7 +117,7 @@ export function startApp(cfg) {
     if (!state || state.closed) return;
     const now = Date.now();
     let d = now - state.lastTick;
-    if (d < 0 || d > 15 * 60000) { log("horloge", { d: Math.round(d / 1000) }); d = 1000; }
+    if (d < 0 || d > 15 * 60000) { log("horloge", { d: Math.round(d / 1000) }); d = Math.max(0, d); }
     state.elapsedMs += d; state.lastTick = now;
     const left = limitMs() - state.elapsedMs;
     const t = $("#timer");
@@ -252,7 +253,9 @@ export function startApp(cfg) {
       const choice = await modal(labelOf(id), "Choisissez l'action :", [...acts.map(a => [a.label, a.code]), ["Annuler", null, "ghost"]]);
       if (!choice) return;
       const arr = state.answers[armed.it.id] || [];
-      arr.push(choice); setAnswer(armed.it.id, arr); armed.draw();
+      arr.push(choice);
+      if (armed.it.cap?.(arr) != null) state.answers[armed.it.id + ':cap'] = armed.it.cap(arr);
+      setAnswer(armed.it.id, arr); armed.draw();
       scene?.act?.(choice);
       const warn = armed.it.danger?.(arr);
       if (warn) { log("faute", { id: armed.it.id }); await modal("⚠ Incident de sécurité", warn, [["Continuer", 1, "primary"]]); }
@@ -290,7 +293,7 @@ export function startApp(cfg) {
   function closing() {
     const g = gradeExam(exam, state.answers);
     const notes = cfg.ecs.map(ec => g[ec]?.note ?? 0);
-    const cc = closingCode(state.code, notes);
+    const cc = closingCode(state.code, notes, g['314']?.grave314);
     const qr = qrcode(0, "L"); qr.addData(payload(state)); qr.make();
     root.replaceChildren(header(),
       h("main", { class: "closing" },

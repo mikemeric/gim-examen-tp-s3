@@ -191,7 +191,7 @@ export function build(code) {
         danger: seq => { const a = lotoAnalysis(seq); return seq.at(-1) === "demont" && a.grave ? "Démontage sur une installation non consignée : accident simulé (projection de fluide chaud ou électrisation). Faute grave enregistrée." : null; },
         score: seq => { const a = lotoAnalysis(seq); return Math.max(0, a.f - 0.1 * a.minor.length); },
         cap: seq => lotoAnalysis(seq).grave ? 8 : null },
-      mcq(d, { id: "314e", points: 2, prompt: "Montage du roulement neuf par chauffage : température maximale de la bague ?" }, ["110 °C", "60 °C", "200 °C", "300 °C"]),
+      mcq(d, { id: "314e", points: 2, prompt: "La fiche de montage de cet exercice limite la température de bague à 110 °C. Quelle consigne impose un arrêt immédiat du chauffage ?" }, ["Couper dès que la bague atteint 110 °C", "Attendre que la bague dépasse 120 °C", "Couper seulement si la bague change de couleur", "Attendre la fin du cycle quelle que soit la température"]),
       mcq(d, { id: "314f", points: 2, prompt: "Pour un montage serré sur l'arbre, l'effort de montage doit passer par :" }, ["La bague intérieure", "La bague extérieure", "Les éléments roulants", "La cage"]),
       { id: "314g", type: "num", points: 3, unit: "mm", tol: 0.01, prompt: `Alignement : le comparateur (méthode bord, rotation de 180°) indique une lecture totale de <b>${fmt(P.lecture, 2)} mm</b> en vertical, moteur plus bas que la pompe, sans défaut angulaire. Épaisseur de cales à ajouter sous les deux pattes du moteur ?`, answer: round(P.cale, 3) },
       mcq(d, { id: "314h", points: 2, prompt: `Après remise en service, le palier mesure ${fmt(P.vApres, 1)} mm/s. Décision :` },

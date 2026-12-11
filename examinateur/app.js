@@ -1,5 +1,5 @@
 // Application examinateur : codes et étiquettes, saisie des codes de clôture, scan QR, notes par EC, export.
-import { makeCodeList, checkCode, normalizeCode, decodeClosing, readPayload, gradeExam, closingCode, round, fmt } from "../shared/core.js";
+import { makeCodeList, checkCode, normalizeCode, decodeClosingResult, readPayload, gradeExam, closingCode, round, fmt } from "../shared/core.js";
 import * as C31 from "../gim31/content31.js";
 import * as C33 from "../gim33/content33.js";
 
@@ -17,6 +17,13 @@ let view = "codes", ueView = "33";
 
 function row(ue, code) { return db.rows[ue][code] ??= { code, matricule: "", nom: "", closing: "", auto: null, manual: {}, qr: null }; }
 
+function hasGrave314(r) {
+  if (r.grave314 || r.qr?.grave314) return true;
+  if (r.qr?.grave314 === undefined && r.qr?.integrity && r.qr.answers)
+    return gradeExam(C31.build(r.code), r.qr.answers)['314'].grave314;
+  return false;
+}
+
 function finalNotes(ue, r) {
   const U = UES[ue], out = {};
   let s = 0, c = 0, complete = true;
@@ -24,6 +31,7 @@ function finalNotes(ue, r) {
     const a = r.auto?.[ec], m = parseFloat(String(r.manual[ec] ?? "").replace(",", "."));
     if (a === undefined || a === null || isNaN(m)) { out[ec] = null; complete = false; continue; }
     out[ec] = round(U.wAuto[ec] * a + (1 - U.wAuto[ec]) * m, 2);
+    if (ec === "314" && hasGrave314(r)) out[ec] = Math.min(8, out[ec]);
     s += out[ec] * U.coef[ec]; c += U.coef[ec];
   }
   out.ue = complete ? round(s / c, 2) : null;
@@ -83,7 +91,7 @@ function renderResults(main) {
   ${codes.map(code => { const r = db.rows[ue][code], f = finalNotes(ue, r); return `<tr data-code="${code}">
    <td class="mono">${code}</td><td><input data-f="matricule" value="${esc(r.matricule)}" size="9"></td><td><input data-f="nom" value="${esc(r.nom)}" size="18"></td>
    <td title="${esc(r.qr ? JSON.stringify(r.qr.events) : "")}">${r.qr ? (r.qr.integrity ? "✓" : "⚠") + (r.qr.flags ? " ⚑" : "") : "–"}</td>
-   ${ecs.map(ec => `<td>${r.auto?.[ec] ?? "–"}</td><td><input data-m="${ec}" value="${esc(r.manual[ec] ?? "")}" size="3"></td><td><b>${f[ec] ?? "–"}</b></td>`).join("")}
+   ${ecs.map(ec => `<td>${r.auto?.[ec] ?? "–"}</td><td><input data-m="${ec}" value="${esc(r.manual[ec] ?? "")}" size="3"></td><td><b>${f[ec] ?? "–"}</b>${ec === "314" && hasGrave314(r) ? "<small> · plafond 8/20</small>" : ""}</td>`).join("")}
    <td><b>${f.ue ?? "–"}</b></td><td><button class="small ghost" data-del="${code}">×</button></td></tr>`; }).join("")}
   </table></div>
   <div class="pickrow"><button id="csv" class="primary">Exporter les notes (CSV pour Excel)</button></div>`;
@@ -103,9 +111,11 @@ function addClosing(ue) {
   const code = normalizeCode($("#code").value), say = t => { $("#msg").textContent = t; };
   const err = checkCode(code, ue);
   if (err) return say(err);
-  const notes = decodeClosing(code, $("#closing").value);
-  if (!notes) return say("Code de clôture invalide : vérifiez la recopie sur la copie.");
+  const result = decodeClosingResult(code, $("#closing").value);
+  if (!result) return say("Code de clôture invalide : vérifiez la recopie sur la copie.");
   const r = row(ue, code);
+  const { notes } = result;
+  r.grave314 = result.grave314;
   r.closing = $("#closing").value.trim().toUpperCase();
   r.auto = Object.fromEntries(UES[ue].mod.ECS.map((ec, i) => [ec, notes[i]]));
   let text = `${code} enregistré : ${UES[ue].mod.ECS.map((ec, i) => `${ec} ${fmt(notes[i], 1)}`).join(" · ")}`;
@@ -145,8 +155,8 @@ function ingestQr(ue, text) {
   const g = gradeExam(exam, p.a);
   const auto = Object.fromEntries(UES[ue].mod.ECS.map(ec => [ec, g[ec]?.note ?? 0]));
   const r = row(ue, p.c);
-  r.qr = { integrity: p.integrity, t: p.t, extra: p.x, events: p.e, auto, flags: (p.e?.sortie || 0) + (p.e?.["en-ligne"] || 0) + (p.e?.horloge || 0) > 0, answers: p.a };
-  if (!r.auto) { r.auto = auto; r.closing = closingCode(p.c, UES[ue].mod.ECS.map(ec => auto[ec])); }
+  r.qr = { grave314: !!(p.integrity && g['314']?.grave314), integrity: p.integrity, t: p.t, extra: p.x, events: p.e, auto, flags: (p.e?.sortie || 0) + (p.e?.["en-ligne"] || 0) + (p.e?.horloge || 0) > 0, answers: p.a };
+  if (!r.auto) { r.auto = auto; r.closing = closingCode(p.c, UES[ue].mod.ECS.map(ec => auto[ec]), r.qr.grave314); }
   save(); render();
   $("#msg").textContent = `${p.c} scanné ${p.integrity ? "(intégrité ✓)" : "(⚠ intégrité douteuse)"} · ${Math.round(p.t / 60)} min · sorties ${p.e?.sortie || 0} · connexions ${p.e?.["en-ligne"] || 0} · ${UES[ue].mod.ECS.map(ec => `${ec} ${auto[ec]}`).join(" · ")}`;
 }

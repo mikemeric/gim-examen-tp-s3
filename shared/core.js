@@ -103,7 +103,8 @@ export function order(d, base, steps) {
 // ---------- Notation ----------
 export function parseNum(v) {
   if (v === undefined || v === null || v === "") return NaN;
-  return Number(String(v).replace(/\s/g, "").replace(",", "."));
+  const normalized = String(v).replace(/\s/g, "").replace(",", ".");
+  return normalized ? Number(normalized) : NaN;
 }
 
 // Retourne la fraction obtenue (0 à 1) pour un item.
@@ -130,6 +131,9 @@ export function scoreItem(item, value) {
     case "order": {
       // value : liste des indices d'options dans l'ordre choisi par le candidat.
       // Rang réel de chaque option = item.answer[index option].
+      if (!Array.isArray(value) || value.length !== item.answer.length ||
+          new Set(value).size !== value.length ||
+          !value.every(i => Number.isInteger(i) && i >= 0 && i < item.answer.length)) return 0;
       const ranks = value.map(i => item.answer[i]);
       let pairs = 0, good = 0;
       for (let i = 0; i < ranks.length; i++) for (let j = i + 1; j < ranks.length; j++) { pairs++; if (ranks[i] < ranks[j]) good++; }
@@ -152,13 +156,13 @@ export function gradeExam(exam, answers) {
     byEc[ec].got += f * it.points;
     byEc[ec].max += it.points;
     byEc[ec].items.push({ id: it.id, f: round(f, 3), pts: it.points });
-    if (it.type === "seq" && it.cap) { const cap = it.cap(answers[it.id]); if (cap !== null && cap !== undefined) byEc[ec].caps.push(cap); }
+    if (it.type === "seq" && it.cap) { const cap = answers[it.id + ':cap'] ?? it.cap(answers[it.id]); if (cap !== null && cap !== undefined) byEc[ec].caps.push(cap); }
   }
   const out = {};
   for (const [ec, v] of Object.entries(byEc)) {
     let note = v.max ? 20 * v.got / v.max : 0;
     if (v.caps.length) note = Math.min(note, ...v.caps);
-    out[ec] = { note: round(Math.round(note * 2) / 2, 1), items: v.items };
+    out[ec] = { note: round(Math.round(note * 2) / 2, 1), items: v.items, grave314: ec === '314' && v.caps.includes(8) };
   }
   return out;
 }
@@ -166,8 +170,10 @@ export function gradeExam(exam, answers) {
 // ---------- Code de clôture : 4 notes automatiques (demi-points) masquées + contrôle 15 bits ----------
 // 39 bits écrits en base 31 (alphabet du code candidat, sans caractères ambigus) : 8 caractères.
 const B31 = BigInt(ALPHABET.length);
-export function closingCode(code, notes /* tableau de 4 notes sur 20 */) {
+export function closingCode(code, notes, grave314 = false) {
   const halves = notes.map(n => Math.max(0, Math.min(40, Math.round(n * 2))));
+  // Les valeurs réservées 41 à 57 portent la faute et les 17 demi-points de 0 à 8.
+  if (grave314 && code.startsWith('31-')) halves[3] = 41 + Math.min(16, halves[3]);
   let bits = 0n;
   halves.forEach(h => { bits = (bits << 6n) | BigInt(h); });
   bits ^= BigInt(hash32(`${SALT}|mask|${code}`) & 0xffffff);
@@ -178,6 +184,9 @@ export function closingCode(code, notes /* tableau de 4 notes sur 20 */) {
   return s.slice(0, 4) + "-" + s.slice(4);
 }
 export function decodeClosing(code, closing) {
+  return decodeClosingResult(code, closing)?.notes ?? null;
+}
+export function decodeClosingResult(code, closing) {
   const s = String(closing || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
   if (s.length !== 8) return null;
   let bits = 0n;
@@ -186,9 +195,12 @@ export function decodeClosing(code, closing) {
   bits ^= BigInt(hash32(`${SALT}|mask|${code}`) & 0xffffff);
   const halves = [];
   for (let i = 0; i < 4; i++) { halves.unshift(Number(bits & 63n)); bits >>= 6n; }
-  if (bits !== 0n || halves.some(h => h > 40)) return null;
+  const grave314 = code.startsWith('31-') && halves[3] >= 41 && halves[3] <= 57;
+  if (bits !== 0n || halves.some((h, i) => h > 40 && !(i === 3 && grave314))) return null;
   const ok = (hash32(`${SALT}|close|${code}|${halves.join(",")}`) & 0x7fff) === chk;
-  return ok ? halves.map(h => h / 2) : null;
+  if (!ok) return null;
+  if (grave314) halves[3] -= 41;
+  return { notes: halves.map(h => h / 2), grave314 };
 }
 
 // ---------- Charge utile du QR ----------

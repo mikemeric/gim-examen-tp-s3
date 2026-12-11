@@ -111,7 +111,7 @@ export function build(code) {
     <p class="hint">Cotes en mm. Matière S235. Trous Ø f débouchants pour chevilles M12, centrés sur les entraxes a × b. Trou Ø g central pour le goujon du plot. L'écran (hauteur H au-dessus de la semelle, épaisseur t, largeur l) est soudé sur le petit côté gauche de la semelle.</p>
     <p class="hint">Le plan est noté par l'examinateur (70 % de l'EC). Les questions ci-dessous comptent pour 30 %.</p>`,
     items: [
-      mcq(d, { id: id("331a"), ec: "331", points: 2, prompt: `Format A3 paysage, cotes maximales ${Math.max(p.L, p.l)} mm × ${p.H + p.e} mm, deux vues. Quelle échelle normalisée retenez-vous pour la présentation ?` },
+      mcq(d, { id: id("331a"), ec: "331", points: 2, prompt: `Format A3 paysage, cotes maximales ${Math.max(p.L, p.l)} mm × ${p.H + p.e} mm, deux vues. Le gabarit réserve 200 mm de largeur à chaque vue. Quelle est la plus grande échelle proposée qui permet d’y inscrire la longueur de la semelle ?` },
         P.echelle === "1:2" ? ["1:2", "1:1", "1:5", "2:1"] : ["1:1", "1:2", "1:5", "2:1"]),
       mcq(d, { id: id("331b"), ec: "331", points: 2, prompt: "Quel type de trait utilise-t-on pour les <b>axes</b> des trous ?" },
         ["Trait mixte fin (point-trait)", "Trait interrompu fin", "Trait continu fort", "Trait continu fin ondulé"]),
@@ -119,7 +119,7 @@ export function build(code) {
         ["Trait interrompu fin", "Trait mixte fin", "Trait continu fin", "Ils ne se représentent jamais"]),
       { id: id("331d"), ec: "331", type: "num", points: 3, unit: "kg", tol: 0.03,
         prompt: `Calculez la <b>masse de la semelle seule</b> (acier, ρ = 7 850 kg/m³), trous déduits.`, answer: round(P.massePlaque, 3) },
-      mcq(d, { id: id("331e"), ec: "331", points: 2, prompt: "Dans quelle zone de la feuille la norme ISO 7200 place-t-elle le cartouche ?" },
+      mcq(d, { id: id("331e"), ec: "331", points: 2, prompt: "Dans quelle zone de la feuille A3 paysage du gabarit d’atelier trouve-t-on le cartouche ?" },
         ["En bas à droite", "En haut à gauche", "En bas à gauche", "Au centre en bas"]),
       mcq(d, { id: id("331f"), ec: "331", points: 1, prompt: "Nom exact du fichier à enregistrer :" },
         [`${code}.dwg`, `GIM331_${code}.dwg`, "examen.dwg", `${code.replace(/-/g, "")}.dwg`]),
@@ -144,7 +144,7 @@ export function build(code) {
       mcq(d, { id: "332g", points: 2, prompt: "Cette raie dominante correspond à :" },
         ["La rotation du compresseur (1×)", "La rotation du moteur (1×)", "Le passage de la courroie", "Le 2× moteur (désalignement)"]),
       { id: "332h", type: "num", points: 3, unit: "Hz", tol: 0.02, prompt: "Calculez la fréquence propre verticale du châssis sur ses 4 plots <b>durcis</b>.", answer: round(P.fnHard, 3) },
-      mcq(d, { id: "332i", points: 3, prompt: `Catalogue du magasin (charge par plot à reprendre : ${fmt(P.load, 0)} N). Pour obtenir une transmissibilité T ≤ 0,2 à la fréquence du compresseur, quel plot retenez-vous ?<br><table><tr><th>Réf.</th><th>k (kN/m)</th><th>Charge adm. (N)</th><th>Goujon</th></tr>${P.catalogue.map(c => `<tr><td>${c.id}</td><td>${c.k}</td><td>${c.cap}</td><td>${c.goujon}</td></tr>`).join("")}</table>` },
+      mcq(d, { id: "332i", points: 3, prompt: `Catalogue du magasin (charge par plot à reprendre : ${fmt(P.load, 0)} N). Pour obtenir une transmissibilité T ≤ 0,2 à la fréquence du compresseur, quel est le plot le plus raide qui respecte aussi la charge admissible ?<br><table><tr><th>Réf.</th><th>k (kN/m)</th><th>Charge adm. (N)</th><th>Goujon</th></tr>${P.catalogue.map(c => `<tr><td>${c.id}</td><td>${c.k}</td><td>${c.cap}</td><td>${c.goujon}</td></tr>`).join("")}</table>` },
         [P.plot.id, ...P.catalogue.filter(c => c.id !== P.plot.id).map(c => c.id)]),
     ],
   };

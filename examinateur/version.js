@@ -1,1 +1,1 @@
-export const VERSION = "EXAMINATEUR-0.1";
+export const VERSION = "EXAMINATEUR-0.3-audit";
